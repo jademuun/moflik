@@ -42,8 +42,10 @@ services:
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
       # A mistyped topic name should be an error, not a new topic.
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-      # Keep 7 days and at most 1 GB per partition. A topic can override both.
-      KAFKA_LOG_RETENTION_HOURS: 168
+      # Delete old messages by size only: at most about 1 GB per partition, however old they are.
+      # -1 switches the time limit off; leaving it out would mean Kafka's default of 7 days.
+      # A topic can override both.
+      KAFKA_LOG_RETENTION_MS: -1
       KAFKA_LOG_RETENTION_BYTES: 1073741824
       # Retention only deletes whole, closed segments. With the default 1 GB segment a partition
       # could reach about 2 GB before anything is removed.

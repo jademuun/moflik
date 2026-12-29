@@ -1,3 +1,6 @@
 # Holds passwords
 .env
 .DS_Store
+# Private notes and settings of one machine
+CLAUDE.local.md
+.claude/settings.local.json

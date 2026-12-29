@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run one of Kafka's own tools inside the container:
+#   ./kafka topics --list     is     kafka-topics.sh --bootstrap-server ... --list
+# See which there are: docker exec kafka ls /opt/kafka/bin
+#
+# Why not call them directly: they would inherit the broker's 1 GB heap setting, and that doesn't
+# fit next to the broker inside the container's memory limit.
+set -euo pipefail
+tool="${1:?usage: ./kafka <tool> [options], e.g. ./kafka topics --list}"
+shift
+# A terminal (-t) only when there is one, so that piping messages in works too.
+tty=()
+[[ -t 0 && -t 1 ]] && tty=(-t)
+exec docker exec -i ${tty[@]+"${tty[@]}"} -e KAFKA_HEAP_OPTS=-Xmx256m kafka \
+    "/opt/kafka/bin/kafka-$tool.sh" --bootstrap-server kafka:19092 "$@"

@@ -1,7 +1,8 @@
 # moflik
 
 A small streaming platform in Docker, for one home server and for learning how such systems are run.
-Built step by step: **Kafka** is here; Flink, metrics, dashboards and alerts come next.
+Built step by step: **Kafka** and **Kafka Connect** (with Debezium) are here; Flink, metrics, dashboards
+and alerts come next.
 
 ## Start and stop
 
@@ -50,13 +51,107 @@ Clean up:
 ./kafka topics --delete --topic hello
 ```
 
+## Try it: changes from a database
+
+**Debezium** is a plugin for **Kafka Connect**. It reads Postgres's write-ahead log (WAL), where every
+change is written down, and turns each changed row into a message. Here it watches a demo database that
+you delete afterwards. Run these from the repository root, with Kafka and Connect started.
+
+**1. A database with one table and one row.**
+
+```bash
+docker compose -f demo/compose.yaml up -d --wait
+docker exec demo-postgres psql -U postgres -d demo -c "create table goals (player text primary key, goals int); insert into goals values ('Ann', 1);"
+```
+
+**2. Tell Connect to watch it,** then ask how it went.
+
+```bash
+curl -s -X PUT -H 'Content-Type: application/json' --data @demo/connector.json localhost:8083/connectors/demo/config
+curl -s localhost:8083/connectors/demo/status
+```
+
+Both the connector **and its task** must say `RUNNING`: the connector can while the task has `FAILED`.
+Right after sending it you can get "No status found" or an empty list of tasks, and for about 15 seconds after Connect starts
+the call fails or says `UNASSIGNED`; either way, ask again. If the task failed
+(because the table didn't exist yet, say), fix the cause and restart it:
+
+```bash
+curl -s -X POST 'localhost:8083/connectors/demo/restart?includeTasks=true&onlyFailed=true'
+```
+
+**3. Watch the changes.** Leave this running in one terminal:
+
+```bash
+./kafka console-consumer --topic demo.public.goals --from-beginning
+```
+
+and change rows in another:
+
+```bash
+docker exec demo-postgres psql -U postgres -d demo -c "insert into goals values ('Bo', 0);"
+docker exec demo-postgres psql -U postgres -d demo -c "update goals set goals = 2 where player = 'Ann';"
+docker exec demo-postgres psql -U postgres -d demo -c "delete from goals where player = 'Bo';"
+```
+
+`op` says what happened: `r` is a row read during the first copy of the table, `c` an insert, `u` an update,
+`d` a delete. `after` is the row as it is now. `before` is mostly empty because Postgres by default only logs
+which row changed, not its old values (a delete shows the key, `player`, and nothing else of use). After the
+delete comes one more message with no value, printed as `null`: in a *compacted* topic, which keeps only the
+newest message per key, it lets Kafka drop the older ones for that row.
+
+**4. A change that changes nothing** still sends a message:
+
+```bash
+docker exec demo-postgres psql -U postgres -d demo -c "update goals set goals = 2 where player = 'Ann';"
+```
+
+**5. Stop Debezium, and keep writing.**
+
+```bash
+docker compose stop connect
+docker exec demo-postgres psql -U postgres -d demo -c "insert into goals values ('Cy', 5);"
+docker exec demo-postgres psql -U postgres -d demo -c "select slot_name, active, wal_status, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)) as not_yet_read from pg_replication_slots;"
+```
+
+The *replication slot* is Postgres's bookmark for this reader. It is not `active`, and Postgres keeps the
+WAL the reader hasn't had yet. Start Connect again, and `Cy` arrives in the first terminal:
+
+```bash
+docker compose start connect
+```
+
+**6. The cap.** The demo database keeps at most 64 MB of WAL for a stopped reader (`max_slot_wal_keep_size`),
+so that the reader can't fill the disk. Past that, Postgres drops the WAL, the slot becomes `lost` and the
+task fails. Postgres itself stays healthy, but the changes made in between are gone from the stream.
+
+**7. Clean up,** in this order. Stop the consumer with Ctrl-C first. Connect remembers how far it has read
+under the name `demo`; without deleting that, the task fails on a second try, because a new database doesn't
+have that position.
+
+```bash
+curl -s -X PUT localhost:8083/connectors/demo/stop
+curl -s -X DELETE localhost:8083/connectors/demo/offsets
+curl -s -X DELETE localhost:8083/connectors/demo
+./kafka topics --delete --topic demo.public.goals
+docker compose -f demo/compose.yaml down -v
+```
+
+Here `-v` deletes only the demo database: that file is a project of its own.
+
+**Order:** before Kafka's `docker compose down`, remove the demo database with
+`docker compose -f demo/compose.yaml down`; without `-v` its data is kept. If it is still running, Docker keeps
+the network and says "Resource is still in use", which is harmless. If it was only stopped, it can then fail to
+start with "network not found": the same `down`, and `up -d --wait` again, fix that.
+
 ## Connecting
 
-| From | Address |
-|---|---|
-| a container on the Docker network `moflik` | `kafka:19092` |
-| a program on the same machine | `localhost:9092` |
-| another machine | `localhost:9092`, through `ssh -N -L 9092:127.0.0.1:9092 <server>` |
+| From | Kafka | Kafka Connect's REST API |
+|---|---|---|
+| a container on the Docker network `moflik` | `kafka:19092` | `connect:8083` |
+| a program on the same machine | `localhost:9092` | `localhost:8083` |
+| another machine, through `ssh -N -L 9092:127.0.0.1:9092 -L 8083:127.0.0.1:8083 <server>` | `localhost:9092` | `localhost:8083` |
 
-There is no login, so the port is open on 127.0.0.1 only. Docker versions before 28 don't fully enforce
-that against devices on the same network (moby/moby#45610).
+There is no login, so both ports are open on 127.0.0.1 only; Connect's also shows connector settings,
+passwords included. Docker versions before 28 don't fully enforce that against devices on the same network
+(moby/moby#45610).

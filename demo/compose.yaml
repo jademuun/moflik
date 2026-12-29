@@ -1,0 +1,44 @@
+# A database that exists only to be watched by Debezium, and then deleted. Its own project, so that
+# `down -v` here can never reach Kafka's messages.
+name: moflik-demo
+
+services:
+  postgres:
+    image: postgres:17.12
+    container_name: demo-postgres
+    # No `restart`: it is started for a try-out and shouldn't come back after a reboot.
+    mem_limit: 256m
+    cpu_shares: 256
+    environment:
+      # In the file on purpose: the database holds nothing, and no port is published.
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+    # wal_level=logical writes enough detail to the WAL for Debezium to rebuild each row change.
+    # max_slot_wal_keep_size caps the WAL kept for a reader that has stopped, so it can't fill the disk.
+    command: postgres -c wal_level=logical -c max_slot_wal_keep_size=64MB
+    volumes:
+      - demo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h: while setting up its first database the image runs a temporary server that answers on the
+      # local socket only, so without -h the check can pass too early.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 2s
+    # Docker's default log file grows forever.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  default:
+    # Kafka's network, created by the compose.yaml one folder up: Connect has to reach this database.
+    name: moflik
+    external: true
+
+volumes:
+  demo-pgdata:

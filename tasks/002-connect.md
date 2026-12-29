@@ -23,8 +23,8 @@ rows, start it again, and see that nothing was missed. All on a demo database th
 - `quay.io/debezium/connect:3.8.0.Final` (amd64 and arm64). It carries Connect 4.4.0; the broker stays 4.3.2.
 - `container_name: connect`, `restart: unless-stopped`, starts after `kafka` is healthy, same log
   rotation and `cpu_shares` as `kafka`.
-- `mem_limit: 1536m`, `HEAP_OPTS: -Xms256m -Xmx512m`. It starts at about 580 MB, but the review saw it fill
-  a 1 GB limit: the heap grows to its 512 MB, and Java needs 300 MB or more around it.
+- `mem_limit: 1536m`, `HEAP_OPTS: -Xms256m -Xmx512m`. It used 580 to 790 MB when idle, but the review saw
+  it fill a 1 GB limit: the heap grows to its 512 MB, and Java needs 300 MB or more around it.
 - Port `127.0.0.1:8083:8083`: Connect's REST API, through which connectors are managed. It has no login
   and shows connector settings, passwords included.
 - Environment:

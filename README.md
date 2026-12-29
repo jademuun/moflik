@@ -72,7 +72,7 @@ curl -s localhost:8083/connectors/demo/status
 ```
 
 Both the connector **and its task** must say `RUNNING`: the connector can while the task has `FAILED`.
-Right after sending it the list of tasks can still be empty, and for about 15 seconds after Connect starts
+Right after sending it you can get "No status found" or an empty list of tasks, and for about 15 seconds after Connect starts
 the call fails or says `UNASSIGNED`; either way, ask again. If the task failed
 (because the table didn't exist yet, say), fix the cause and restart it:
 
@@ -139,10 +139,10 @@ docker compose -f demo/compose.yaml down -v
 
 Here `-v` deletes only the demo database: that file is a project of its own.
 
-**Order:** stop the demo database before Kafka's `docker compose down`. While it runs, Docker keeps the network
-and says "Resource is still in use", which is harmless. If it was stopped but not removed, it can then fail to
-start with "network not found": `docker compose -f demo/compose.yaml down` (without `-v`) and `up -d --wait`
-again fix that and keep the data.
+**Order:** before Kafka's `docker compose down`, remove the demo database with
+`docker compose -f demo/compose.yaml down`; without `-v` its data is kept. If it is still running, Docker keeps
+the network and says "Resource is still in use", which is harmless. If it was only stopped, it can then fail to
+start with "network not found": the same `down`, and `up -d --wait` again, fix that.
 
 ## Connecting
 

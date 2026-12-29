@@ -23,7 +23,8 @@ rows, start it again, and see that nothing was missed. All on a demo database th
 - `quay.io/debezium/connect:3.8.0.Final` (amd64 and arm64). It carries Connect 4.4.0; the broker stays 4.3.2.
 - `container_name: connect`, `restart: unless-stopped`, starts after `kafka` is healthy, same log
   rotation and `cpu_shares` as `kafka`.
-- `mem_limit: 1g`, `HEAP_OPTS: -Xms256m -Xmx512m`. It used about 580 MB with one connector.
+- `mem_limit: 1536m`, `HEAP_OPTS: -Xms256m -Xmx512m`. It starts at about 580 MB, but the review saw it fill
+  a 1 GB limit: the heap grows to its 512 MB, and Java needs 300 MB or more around it.
 - Port `127.0.0.1:8083:8083`: Connect's REST API, through which connectors are managed. It has no login
   and shows connector settings, passwords included.
 - Environment:
@@ -102,7 +103,8 @@ Short, in the style of the existing "Try it", each command runnable as written f
    3. `DELETE /connectors/demo`
    4. delete the topic `demo.public.goals`
    5. `docker compose -f demo/compose.yaml down -v`. Say that this `-v` deletes only the demo database.
-8. One line on order: stop the demo database before Kafka's `docker compose down`. While it runs, Docker
+8. One line on order: remove the demo database (`down` without `-v`, not `stop`) before Kafka's
+   `docker compose down`. While it runs, Docker
    keeps the network and says "Resource is still in use", which is harmless. If it was stopped but not
    removed, it can fail to start with "network not found"; `docker compose -f demo/compose.yaml down`
    (without `-v`) and `up` should fix that and keep the data. Confirm this before writing it down.

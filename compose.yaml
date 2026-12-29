@@ -83,8 +83,9 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
-    # It used about 580 MB with one connector.
-    mem_limit: 1g
+    # The 512 MB heap plus 300 MB or more that Java needs around it. It starts at about 580 MB but
+    # grows as the heap fills; with a 1 GB limit it kept hitting the limit and swapped.
+    mem_limit: 1536m
     # The same low weight as Kafka.
     cpu_shares: 256
     ports:

@@ -9,7 +9,7 @@ services:
     # The broker's 1 GB heap plus what Java needs around it.
     mem_limit: 1536m
     # A weight, not a limit: the default is 1024, so when the CPU is busy everything else on the
-    # server (Postgres above all) gets four times Kafka's share.
+    # server (Postgres above all) gets about three times Kafka's share.
     cpu_shares: 256
     ports:
       # 127.0.0.1 only: Docker publishes ports past the host firewall.

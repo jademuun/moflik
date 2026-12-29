@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Run one of Kafka's own tools inside the container:
+# Run one of Kafka's own tools against the broker:
 #   ./kafka topics --list     is     kafka-topics.sh --bootstrap-server ... --list
 # See which there are: docker exec kafka ls /opt/kafka/bin
 #
-# Why not call them directly: they would inherit the broker's 1 GB heap setting, and that doesn't
-# fit next to the broker inside the container's memory limit.
+# Each call gets its own throwaway container instead of `docker exec` in the broker's. There, the tool
+# would share the broker's memory limit, and Ctrl-C on piped output (./kafka ... | grep x) would only
+# stop our side: a reader would live on inside the container and keep taking its group's messages.
 set -euo pipefail
 tool="${1:?usage: ./kafka <tool> [options], e.g. ./kafka topics --list}"
 shift
+# The version the broker runs, so it is written down only in compose.yaml.
+image="$(docker inspect --format '{{.Config.Image}}' kafka 2>/dev/null)" \
+    || { echo "Kafka isn't running: docker compose up -d --wait" >&2; exit 1; }
 # A terminal (-t) only when there is one, so that piping messages in works too.
 tty=()
 [[ -t 0 && -t 1 ]] && tty=(-t)
-exec docker exec -i ${tty[@]+"${tty[@]}"} -e KAFKA_HEAP_OPTS=-Xmx256m kafka \
-    "/opt/kafka/bin/kafka-$tool.sh" --bootstrap-server kafka:19092 "$@"
+exec docker run --rm -i ${tty[@]+"${tty[@]}"} --network moflik --memory 512m \
+    -e KAFKA_HEAP_OPTS=-Xmx256m --entrypoint "/opt/kafka/bin/kafka-$tool.sh" \
+    "$image" --bootstrap-server kafka:19092 "$@"

@@ -22,8 +22,8 @@ from it by hand. The first step of moflik; Flink and monitoring come later, each
 - Data on a named volume; the default folder is under `/tmp`.
 - No automatic topic creation: a typo should be an error. Retention 7 days and about 1 GB per partition.
 - 1 GB heap, 1.5 GB container limit, low CPU weight, rotated logs, a health check that only opens the port.
-- Kafka's tools inherit the broker's 1 GB heap setting, which doesn't fit beside the broker in 1.5 GB,
-  so `./kafka` runs them with a small one.
+- `./kafka` runs each of Kafka's tools in its own throwaway container: inside the broker's they would share
+  its memory limit, and a reader stopped with Ctrl-C while piped would live on and keep its group's messages.
 
 ## Acceptance checks
 - [ ] `docker compose up -d --wait` succeeds from a fresh clone

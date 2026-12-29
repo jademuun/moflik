@@ -1,0 +1,3 @@
+# Holds passwords
+.env
+.DS_Store

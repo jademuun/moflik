@@ -38,10 +38,10 @@ the subagents, checks their work and explains it. Subagents report to the planne
 | Role | Model | Does | Never does |
 |---|---|---|---|
 | planner (main session) | the session's | talks with the human, writes specs, opens PRs | skip the review |
-| `researcher` | Sonnet | answers a factual question about the repo, an image or the docs | edit |
+| `researcher` | Opus | answers a factual question about the repo, an image or the docs | edit |
 | `spec-critic` | Opus | looks for mistakes in a spec before it is built | edit |
 | `implementer` | Sonnet | builds one spec, runs its checks, commits | push, open a PR |
-| `reviewer` | Opus | checks the result against the spec, runs the checks | edit |
+| `reviewer` | Sonnet | checks the result against the spec, runs the checks | edit |
 
 1. Agree on the step with the human, write `tasks/NNN-name.md`, have the `spec-critic` check it.
 2. Commit the spec on branch `task/NNN-name`, build it, have it reviewed.

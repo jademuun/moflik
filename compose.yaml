@@ -74,6 +74,66 @@ services:
         max-size: 10m
         max-file: "3"
 
+  # Runs connectors (plugins that move data into or out of Kafka). This image brings Debezium's.
+  connect:
+    # Carries Connect 4.4.0, one minor version ahead of the broker.
+    image: quay.io/debezium/connect:3.8.0.Final
+    container_name: connect
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    # It used about 580 MB with one connector.
+    mem_limit: 1g
+    # The same low weight as Kafka.
+    cpu_shares: 256
+    ports:
+      # The REST API that manages connectors. It has no login and shows their settings,
+      # passwords included, so 127.0.0.1 only.
+      - "127.0.0.1:8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:19092
+      # Workers with the same group id form one Connect cluster; here it is a cluster of one.
+      GROUP_ID: connect
+      # Connect keeps connector settings, positions and states in Kafka, not on its own disk.
+      # It creates these compacted topics itself, despite auto-creation being off.
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      # The default is three copies; there is only one broker.
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      # The image otherwise listens only on the container's own IP address, which the health
+      # check on localhost can't reach.
+      REST_HOST_NAME: 0.0.0.0
+      # The name other Connect workers would use to reach this one.
+      ADVERTISED_HOST_NAME: connect
+      # Otherwise every message carries a full description of the table.
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      HEAP_OPTS: -Xms256m -Xmx512m
+    # The image declares these as volumes. Nothing in them needs keeping, and without this every
+    # new container would leave unnamed volumes behind.
+    tmpfs:
+      - /kafka/config
+      - /kafka/data
+      - /kafka/logs
+    healthcheck:
+      # Only says Connect is up. A failed connector doesn't show here; ask /connectors/<name>/status.
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8083"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 2s
+    # Docker's default log file grows forever.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
 networks:
   default:
     # A fixed name, so another project's containers can join it as an external network.

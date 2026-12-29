@@ -3,9 +3,10 @@
 Loaded into every session and every subagent, so it stays short.
 
 ## What this project is
-A small streaming platform in Docker for one home server: Kafka first, then Flink, metrics, dashboards,
-alerts and Debezium. It is also for learning how such systems are run. moflik knows nothing about the
-projects that use it: their topics, Flink jobs and connector settings live in their own repositories.
+A small streaming platform in Docker for one home server: Kafka first, then Kafka Connect with Debezium,
+then Flink, metrics, dashboards and alerts. It is also for learning how such systems are run. moflik knows
+nothing about the projects that use it: their topics, Flink jobs and connector settings live in their own
+repositories.
 
 ## Rules
 - **One step at a time.** Build only what the current spec asks for, even when the next step is obvious.

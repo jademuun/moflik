@@ -1,0 +1,17 @@
+{
+  "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "tasks.max": "1",
+  "plugin.name": "pgoutput",
+  "database.hostname": "demo-postgres",
+  "database.port": "5432",
+  "database.user": "postgres",
+  "database.password": "demo",
+  "database.dbname": "demo",
+  "topic.prefix": "demo",
+  "table.include.list": "public.goals",
+  "slot.name": "demo",
+  "publication.name": "demo",
+  "publication.autocreate.mode": "filtered",
+  "topic.creation.default.replication.factor": "1",
+  "topic.creation.default.partitions": "1"
+}

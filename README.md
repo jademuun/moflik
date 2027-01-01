@@ -6,11 +6,11 @@ and alerts come next.
 
 ## Start and stop
 
-```bash
-docker compose up -d --wait     # start, and wait until it is healthy
-docker compose logs -f kafka    # what it is doing (Ctrl-C to leave)
-docker compose down             # stop; the messages are kept
-```
+| Command | Does |
+|---|---|
+| `docker compose up -d --wait` | start, and wait until it is healthy |
+| `docker compose logs -f kafka` | show what it is doing (Ctrl-C to leave) |
+| `docker compose down` | stop; the messages are kept |
 
 `docker compose down -v` also **deletes all messages**.
 
@@ -42,8 +42,10 @@ as a group, stop, write some more, and read again: you only get the new ones.
 
 ```bash
 ./kafka console-consumer --topic hello --group me --from-beginning
-./kafka consumer-groups --describe --group me     # LAG = messages the group hasn't read yet
+./kafka consumer-groups --describe --group me
 ```
+
+`LAG` is the number of messages the group hasn't read yet.
 
 Clean up:
 
@@ -143,6 +145,101 @@ Here `-v` deletes only the demo database: that file is a project of its own.
 `docker compose -f demo/compose.yaml down`; without `-v` its data is kept. If it is still running, Docker keeps
 the network and says "Resource is still in use", which is harmless. If it was only stopped, it can then fail to
 start with "network not found": the same `down`, and `up -d --wait` again, fix that.
+
+## Look inside
+
+Commands for seeing what is going on. They only read, except where it says otherwise. Run them from the
+repository root on the machine where Kafka runs. Replace `TOPIC`, `GROUP` and `CONNECTOR` with real names.
+
+Kafka has no HTTP API: `./kafka` runs Kafka's own tools, a few seconds each. Kafka Connect has one, so there it
+is `curl`. `| python3 -m json.tool` only makes the JSON readable.
+
+**Is everything up?**
+
+| Command | Shows |
+|---|---|
+| `docker compose ps` | both should say "healthy" |
+| `docker stats --no-stream kafka connect` | memory and CPU now, against the limit |
+| `docker compose logs --since 1h kafka` | what Kafka did in the last hour; or `connect` |
+
+**Topics**
+
+| Command | Shows |
+|---|---|
+| `./kafka topics --list` | the names; `__consumer_offsets` and `connect-...` are internal |
+| `./kafka topics --describe --topic TOPIC` | partitions and settings |
+| `./kafka get-offsets --topic TOPIC` | `topic:partition:next offset`, so how far each partition has got |
+| `./kafka log-dirs --describe --topic-list TOPIC` | `size` is bytes on disk, per partition |
+
+**Messages.** Reading doesn't remove anything. Ctrl-C to stop.
+
+| Command | Shows |
+|---|---|
+| `./kafka console-consumer --topic TOPIC` | only new ones, as they arrive |
+| `./kafka console-consumer --topic TOPIC --from-beginning` | everything, then new ones |
+| `./kafka console-consumer --topic TOPIC --from-beginning --max-messages 5` | five, then stops |
+| `./kafka console-consumer --topic TOPIC --partition 0 --offset 0 --max-messages 1` | exactly one, at that offset; waits if it doesn't exist yet |
+
+With the time, partition, offset and key in front of each message:
+
+```bash
+./kafka console-consumer --topic TOPIC --from-beginning \
+    --formatter-property print.timestamp=true --formatter-property print.partition=true \
+    --formatter-property print.offset=true --formatter-property print.key=true
+```
+
+One JSON message, spread over lines (Debezium's are long):
+
+```bash
+./kafka console-consumer --topic TOPIC --from-beginning --max-messages 1 | python3 -m json.tool --json-lines
+```
+
+Don't add `--group` with the name of a real reader: you would take its messages and move its position.
+
+**Is a reader falling behind?**
+
+```bash
+./kafka consumer-groups --list
+./kafka consumer-groups --describe --all-groups
+```
+
+For one group, use `--group GROUP` instead of `--all-groups`.
+
+`CURRENT-OFFSET` is how far the group has read, `LOG-END-OFFSET` where the partition ends, and `LAG` the
+difference: messages not read yet. Some lag is normal; lag that keeps growing means the reader is too slow or
+stopped. "No active members" means nobody is reading as that group now. `console-consumer-…` groups are left
+over from the commands above and can be ignored.
+
+**Connectors**
+
+All of them, with their state:
+
+```bash
+curl -s 'localhost:8083/connectors?expand=status' | python3 -m json.tool
+```
+
+One of them:
+
+```bash
+curl -s localhost:8083/connectors/CONNECTOR/status | python3 -m json.tool
+```
+
+In place of `status`: `topics` (the topics it writes to), `offsets` (how far it has read) or `config` (its
+settings, **passwords included**).
+
+Look at `state` under `tasks`, not only the connector's own. If a task says `FAILED`, its `trace` says why;
+the last `Caused by:` is usually the real reason. Fix that, then restart what failed (this one changes something):
+
+```bash
+curl -s -X POST 'localhost:8083/connectors/CONNECTOR/restart?includeTasks=true&onlyFailed=true'
+```
+
+**`RUNNING` doesn't prove that changes arrive.** When Debezium can't reach its database it keeps retrying, and
+still says `RUNNING`. If nothing new comes in, look for warnings:
+
+```bash
+docker compose logs --since 10m connect | grep -E 'WARN|ERROR'
+```
 
 ## Connecting
 

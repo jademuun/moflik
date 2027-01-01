@@ -1,5 +1,7 @@
 # Holds passwords
 .env
+# Names the networks of one machine
+compose.override.yaml
 .DS_Store
 # Private notes and settings of one machine
 CLAUDE.local.md

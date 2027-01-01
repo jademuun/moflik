@@ -146,6 +146,53 @@ Here `-v` deletes only the demo database: that file is a project of its own.
 the network and says "Resource is still in use", which is harmless. If it was only stopped, it can then fail to
 start with "network not found": the same `down`, and `up -d --wait` again, fix that.
 
+## Connect a project's database
+
+Debezium can follow a project's own Postgres, running in its own compose project. Connect joins that
+project's Docker network, not the other way round, so the database never depends on moflik. The password
+stays in `.env`, and the connector only names it.
+
+**1. What Postgres needs.** The project does all of this in its own repository:
+
+- `wal_level=logical`, which needs a restart of Postgres
+- a `max_slot_wal_keep_size`, so that a stopped reader can't fill the disk
+- a login user with `REPLICATION`, `SELECT` on the tables, and `USAGE` on their schema if it isn't `public`
+- a publication of those tables
+
+**2. Give Connect the network and the password.** Copy the two example files:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+cp compose.override.example.yaml compose.override.yaml
+```
+
+In `.env`, write the password. In `compose.override.yaml`, put the name of the project's network
+(`docker network ls` shows them) in place of `shop_default`. Both files stay out of git. Then:
+
+```bash
+docker compose up -d --wait
+```
+
+**3. The connector.** Start from `demo/connector.json`, and change:
+
+- `"database.password": "${env:SHOP_DB_PASSWORD}"`, with the variable's name from `.env`
+- `database.hostname`: a name for the database that is unique on all of Connect's networks. Not plain
+  `postgres`, which the demo's database answers to as well.
+- `"publication.autocreate.mode": "disabled"`, and `publication.name` set to the project's. The demo's
+  `filtered` makes Debezium change the publication, which only its owner may do.
+- its own `database.user`, `database.dbname`, `topic.prefix`, `table.include.list` and `slot.name`; a slot
+  name can be used only once per Postgres
+
+Send it from a file with `--data @file`, as in the demo: typed inside double quotes, the shell would
+replace `${...}` itself.
+
+**4. A new or changed password** needs `docker compose up -d --wait` again. That recreates Connect, which
+carries on where it was.
+
+**5. That network must now exist,** or `docker compose up` fails, for Kafka too. So on a new machine start
+the project's database first. Without `compose.override.yaml`, moflik starts on its own again.
+
 ## Look inside
 
 Commands for seeing what is going on. They only read, except where it says otherwise. Run them from the
@@ -225,7 +272,7 @@ curl -s localhost:8083/connectors/CONNECTOR/status | python3 -m json.tool
 ```
 
 In place of `status`: `topics` (the topics it writes to), `offsets` (how far it has read) or `config` (its
-settings, **passwords included**).
+settings: a password written in the connector **is shown**; for one kept in `.env`, only the placeholder).
 
 Look at `state` under `tasks`, not only the connector's own. If a task says `FAILED`, its `trace` says why;
 the last `Caused by:` is usually the real reason. Fix that, then restart what failed (this one changes something):
@@ -250,5 +297,5 @@ docker compose logs --since 10m connect | grep -E 'WARN|ERROR'
 | another machine, through `ssh -N -L 9092:127.0.0.1:9092 -L 8083:127.0.0.1:8083 <server>` | `localhost:9092` | `localhost:8083` |
 
 There is no login, so both ports are open on 127.0.0.1 only; Connect's also shows connector settings,
-passwords included. Docker versions before 28 don't fully enforce that against devices on the same network
-(moby/moby#45610).
+including any password written in a connector (for one kept in `.env`, only the placeholder). Docker versions
+before 28 don't fully enforce that against devices on the same network (moby/moby#45610).

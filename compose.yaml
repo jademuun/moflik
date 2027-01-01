@@ -89,9 +89,18 @@ services:
     # The same low weight as Kafka.
     cpu_shares: 256
     ports:
-      # The REST API that manages connectors. It has no login and shows their settings,
-      # passwords included, so 127.0.0.1 only.
+      # The REST API that manages connectors. It has no login and shows their settings, with any
+      # password written in them, so 127.0.0.1 only.
       - "127.0.0.1:8083:8083"
+    # Passwords for projects' databases, which a connector names as ${env:NAME}. Whoever can send a
+    # connector can read every variable of this container, so .env holds only what connectors need,
+    # and 8083 stays on 127.0.0.1. That protects it from other machines, not from containers: every
+    # container on a network Connect joins can reach connect:8083 without a login, so only join
+    # networks whose containers you trust.
+    env_file:
+      # Not required, so that moflik also starts without one.
+      - path: .env
+        required: false
     environment:
       BOOTSTRAP_SERVERS: kafka:19092
       # Workers with the same group id form one Connect cluster; here it is a cluster of one.
@@ -114,6 +123,10 @@ services:
       CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
       CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
       HEAP_OPTS: -Xms256m -Xmx512m
+      # Lets a connector's settings hold a placeholder, ${env:NAME}, that Connect fills in from its own
+      # environment when it uses them. The REST API then shows the placeholder, not the password.
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
     # The image declares these as volumes. Nothing in them needs keeping, and without this every
     # new container would leave unnamed volumes behind.
     tmpfs:

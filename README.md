@@ -6,11 +6,11 @@ and alerts come next.
 
 ## Start and stop
 
-```bash
-docker compose up -d --wait     # start, and wait until it is healthy
-docker compose logs -f kafka    # what it is doing (Ctrl-C to leave)
-docker compose down             # stop; the messages are kept
-```
+| Command | Does |
+|---|---|
+| `docker compose up -d --wait` | start, and wait until it is healthy |
+| `docker compose logs -f kafka` | show what it is doing (Ctrl-C to leave) |
+| `docker compose down` | stop; the messages are kept |
 
 `docker compose down -v` also **deletes all messages**.
 
@@ -42,8 +42,10 @@ as a group, stop, write some more, and read again: you only get the new ones.
 
 ```bash
 ./kafka console-consumer --topic hello --group me --from-beginning
-./kafka consumer-groups --describe --group me     # LAG = messages the group hasn't read yet
+./kafka consumer-groups --describe --group me
 ```
+
+`LAG` is the number of messages the group hasn't read yet.
 
 Clean up:
 

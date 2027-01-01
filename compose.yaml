@@ -89,8 +89,8 @@ services:
     # The same low weight as Kafka.
     cpu_shares: 256
     ports:
-      # The REST API that manages connectors. It has no login and shows their settings,
-      # passwords included, so 127.0.0.1 only.
+      # The REST API that manages connectors. It has no login and shows their settings, with any
+      # password written in them, so 127.0.0.1 only.
       - "127.0.0.1:8083:8083"
     # Passwords for projects' databases, which a connector names as ${env:NAME}. Whoever can send a
     # connector can read every variable of this container, so .env holds only what connectors need,

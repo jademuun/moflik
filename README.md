@@ -156,7 +156,7 @@ stays in `.env`, and the connector only names it.
 
 - `wal_level=logical`, which needs a restart of Postgres
 - a `max_slot_wal_keep_size`, so that a stopped reader can't fill the disk
-- a login user with `REPLICATION`, and `SELECT` on the tables
+- a login user with `REPLICATION`, `SELECT` on the tables, and `USAGE` on their schema if it isn't `public`
 - a publication of those tables
 
 **2. Give Connect the network and the password.** Copy the two example files:

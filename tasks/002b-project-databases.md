@@ -57,7 +57,8 @@ networks:
 A section "Connect a project's database", after "Try it: changes from a database". Short, in the existing
 style; no comments inside command blocks, because zsh can't paste them:
 1. What Postgres needs, in one list: `wal_level=logical`, a `max_slot_wal_keep_size`, a login user with
-   `REPLICATION` and `SELECT` on the tables, and a publication. The first needs a restart of Postgres.
+   `REPLICATION`, `SELECT` on the tables and `USAGE` on their schema (`public` already allows it), and a
+   publication. The first needs a restart of Postgres.
    The project does all of it in its own repository.
 2. Copy the two example files, fill them in, `docker compose up -d --wait`.
 3. The connector, starting from `demo/connector.json`:

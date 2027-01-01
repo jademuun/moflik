@@ -39,7 +39,7 @@ the subagents, checks their work and explains it. Subagents report to the planne
 | Role | Model | Does | Never does |
 |---|---|---|---|
 | planner (main session) | the session's | talks with the human, writes specs, opens PRs | skip the review |
-| `researcher` | Opus | answers a factual question about the repo, an image or the docs | edit |
+| `researcher` | Haiku | answers a factual question about the repo, an image or the docs | edit |
 | `spec-critic` | Opus | looks for mistakes in a spec before it is built | edit |
 | `implementer` | Sonnet | builds one spec, runs its checks, commits | push, open a PR |
 | `reviewer` | Sonnet | checks the result against the spec, runs the checks | edit |

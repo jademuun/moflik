@@ -154,29 +154,29 @@ is `curl`. `| python3 -m json.tool` only makes the JSON readable.
 
 **Is everything up?**
 
-```bash
-docker compose ps                     # both should say "healthy"
-docker stats --no-stream kafka connect    # memory and CPU now, against the limit
-docker compose logs --since 1h kafka  # or connect
-```
+| Command | Shows |
+|---|---|
+| `docker compose ps` | both should say "healthy" |
+| `docker stats --no-stream kafka connect` | memory and CPU now, against the limit |
+| `docker compose logs --since 1h kafka` | what Kafka did in the last hour; or `connect` |
 
 **Topics**
 
-```bash
-./kafka topics --list                         # names; __consumer_offsets and connect-* are internal
-./kafka topics --describe --topic TOPIC       # partitions and settings
-./kafka get-offsets --topic TOPIC             # topic:partition:next offset, so how far each partition has got
-./kafka log-dirs --describe --topic-list TOPIC    # "size" is bytes on disk, per partition
-```
+| Command | Shows |
+|---|---|
+| `./kafka topics --list` | the names; `__consumer_offsets` and `connect-...` are internal |
+| `./kafka topics --describe --topic TOPIC` | partitions and settings |
+| `./kafka get-offsets --topic TOPIC` | `topic:partition:next offset`, so how far each partition has got |
+| `./kafka log-dirs --describe --topic-list TOPIC` | `size` is bytes on disk, per partition |
 
 **Messages.** Reading doesn't remove anything. Ctrl-C to stop.
 
-```bash
-./kafka console-consumer --topic TOPIC                     # only new ones, as they arrive
-./kafka console-consumer --topic TOPIC --from-beginning    # everything, then new ones
-./kafka console-consumer --topic TOPIC --from-beginning --max-messages 5    # five, then stop
-./kafka console-consumer --topic TOPIC --partition 0 --offset 100 --max-messages 1    # exactly one
-```
+| Command | Shows |
+|---|---|
+| `./kafka console-consumer --topic TOPIC` | only new ones, as they arrive |
+| `./kafka console-consumer --topic TOPIC --from-beginning` | everything, then new ones |
+| `./kafka console-consumer --topic TOPIC --from-beginning --max-messages 5` | five, then stops |
+| `./kafka console-consumer --topic TOPIC --partition 0 --offset 0 --max-messages 1` | exactly one, at that offset; waits if it doesn't exist yet |
 
 With the time, partition, offset and key in front of each message:
 
@@ -198,8 +198,10 @@ Don't add `--group` with the name of a real reader: you would take its messages 
 
 ```bash
 ./kafka consumer-groups --list
-./kafka consumer-groups --describe --all-groups      # or --group GROUP
+./kafka consumer-groups --describe --all-groups
 ```
+
+For one group, use `--group GROUP` instead of `--all-groups`.
 
 `CURRENT-OFFSET` is how far the group has read, `LOG-END-OFFSET` where the partition ends, and `LAG` the
 difference: messages not read yet. Some lag is normal; lag that keeps growing means the reader is too slow or
@@ -208,13 +210,20 @@ over from the commands above and can be ignored.
 
 **Connectors**
 
+All of them, with their state:
+
 ```bash
-curl -s 'localhost:8083/connectors?expand=status' | python3 -m json.tool       # all, with their state
-curl -s localhost:8083/connectors/CONNECTOR/status | python3 -m json.tool      # one
-curl -s localhost:8083/connectors/CONNECTOR/topics | python3 -m json.tool      # the topics it writes to
-curl -s localhost:8083/connectors/CONNECTOR/offsets | python3 -m json.tool     # how far it has read
-curl -s localhost:8083/connectors/CONNECTOR/config | python3 -m json.tool      # settings, PASSWORDS INCLUDED
+curl -s 'localhost:8083/connectors?expand=status' | python3 -m json.tool
 ```
+
+One of them:
+
+```bash
+curl -s localhost:8083/connectors/CONNECTOR/status | python3 -m json.tool
+```
+
+In place of `status`: `topics` (the topics it writes to), `offsets` (how far it has read) or `config` (its
+settings, **passwords included**).
 
 Look at `state` under `tasks`, not only the connector's own. If a task says `FAILED`, its `trace` says why;
 the last `Caused by:` is usually the real reason. Fix that, then restart what failed (this one changes something):

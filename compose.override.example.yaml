@@ -1,0 +1,11 @@
+# Lets Connect reach a project's database. Copy to compose.override.yaml, which Compose reads by
+# itself next to compose.yaml, and put the project's network in place of shop_default.
+services:
+  connect:
+    networks:
+      - default     # moflik's own; listing any network drops it unless it is named too
+      - shop
+networks:
+  shop:
+    external: true
+    name: shop_default
